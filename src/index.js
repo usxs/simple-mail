@@ -7,7 +7,12 @@ const ASSETS = new Set([
   '/style.css',
   '/theme.js',
   '/app.js',
+  '/favicon.ico',
   '/favicon.svg',
+  '/favicon-32.png',
+  '/favicon-192.png',
+  '/favicon-512.png',
+  '/apple-touch-icon.png',
   '/robots.txt',
   '/manifest.webmanifest'
 ]);
@@ -29,16 +34,6 @@ export default {
 
       if (url.pathname === '/' || url.pathname === '/index.html') {
         return await serveIndex(request, env, url);
-      }
-
-      if (url.pathname === '/favicon.ico') {
-        return new Response(null, {
-          status: 308,
-          headers: {
-            Location: '/favicon.svg',
-            'Cache-Control': 'public, max-age=86400'
-          }
-        });
       }
 
       if (ASSETS.has(url.pathname)) {

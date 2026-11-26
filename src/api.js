@@ -127,7 +127,9 @@ async function verifyTurnstile(request, env, token) {
   if (!result || !result.success) {
     throw new ApiError(400, '人机验证未通过，请刷新后重试');
   }
-  if (result.action && result.action !== 'mailbox') {
+  // Cloudflare 的公开测试密钥不会返回 action；仅测试模式放行，生产密钥不会出现该标记。
+  const testToken = Boolean(result.metadata && result.metadata.result_with_testing_key);
+  if (!testToken && result.action !== 'mailbox') {
     throw new ApiError(400, '人机验证无效，请刷新后重试');
   }
 }

@@ -11,11 +11,13 @@
     "run_worker_first": true
   },
 
+  // 这是给一键部署使用的可移植配置。
+  // Cloudflare 会按 database_name 自动创建 D1，并把下面的占位 ID 替换成真实 ID。
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "simple-mail",
-      "database_id": "45c4ebc9-cf19-430c-9812-e27199a6ad2b",
+      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
@@ -29,16 +31,12 @@
     "enabled": true
   },
 
-  // 邮箱网页界面使用 mail.wn.tn；收信地址由 Email Routing 决定
-  "routes": [
-    { "pattern": "mail.wn.tn", "custom_domain": true }
-  ],
-
+  // 一键部署不绑定自定义域名，先使用 Workers 分配的 *.workers.dev 地址。
+  // 收信域名需要在部署后到 Cloudflare Email Routing 里单独配置。
   "vars": {
-    // 收信域名，逗号分隔。必须与 Cloudflare Email Routing 的收信域名一致
-    "MAIL_DOMAINS": "wn.tn",
+    // 收信域名，逗号分隔。部署后改成已接入 Email Routing 的根域名
+    "MAIL_DOMAINS": "",
 
-    // 公开配置
     "TIMEZONE": "Asia/Shanghai",
     "MAILBOX_TTL_HOURS": "24",
     "DAILY_MAILBOX_LIMIT": "3",
@@ -47,13 +45,7 @@
     "MAX_MESSAGES_PER_MAILBOX": "100",
     "TURNSTILE_SITE_KEY": "",
 
-    // 可选：页脚入口。留空则不显示
-    "BLOG_URL": "https://www.starspace.cc",
+    "BLOG_URL": "",
     "REPO_URL": "https://github.com/usxs/simple-mail"
   }
-
-  // 自定义域名示例（按需取消注释并改成自己的域名）：
-  // "routes": [
-  //   { "pattern": "mail.example.com", "custom_domain": true }
-  // ]
 }

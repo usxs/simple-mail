@@ -6,6 +6,8 @@
 
 在线实例：<https://mail.wn.tn>，收信域名 `@wn.tn`。源码：<https://github.com/usxs/simple-mail>。
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/usxs/simple-mail)
+
 <p>
   <img src="docs/screenshots/inbox-light.png" width="49%" alt="简邮收件箱浅色主题">
   <img src="docs/screenshots/inbox-dark.png" width="49%" alt="简邮收件箱深色主题">
@@ -18,6 +20,7 @@
 - 通过 Cloudflare Email Routing 收信，收件箱每 10 秒自动刷新，页面切到后台时暂停
 - 默认 24 小时有效，页面显示倒计时；到期后停止访问，邮件随邮箱一起清理
 - 每日 3 个、同时保留 3 个的公益限额，按访问者 IP 的加盐哈希计数，不保存原始 IP
+- 可选 Cloudflare Turnstile 免费人机验证，防止脚本刷额度
 - 每个邮箱生成一条 192 位收件密钥，只返回一次；服务端只保存密钥哈希
 - 换一个 / 销毁都要二次确认；换新会立即销毁旧地址和里面的邮件
 - HTML 邮件在 `sandbox` iframe 中渲染：移除脚本、表单、iframe、事件属性和危险链接，远程图片默认拦截，不执行邮件里的任何代码
@@ -45,7 +48,8 @@ Mail/
 │   └── util.js       时区、哈希、随机串、HTML 转义
 ├── public/           纯静态前端（HTML / CSS / 原生 JS）
 ├── migrations/       D1 建表 SQL
-├── wrangler.jsonc    Worker、静态资源、D1、Cron 配置
+├── wrangler.jsonc    一键部署/自部署默认配置
+├── wrangler.production.jsonc  本项目的线上配置（仅作者使用）
 └── docs/screenshots  README 截图
 ```
 
@@ -64,64 +68,94 @@ Mail/
 
 需要 Node.js 20+、pnpm、一个 Cloudflare 账号，以及一个已经接入 Cloudflare 的域名。收信必须走 Cloudflare Email Routing，这是本项目和普通静态站最大的区别。
 
-以下命令都在 `Mail/` 目录执行。
+### 方式一：一键部署（推荐）
 
-仓库里的 `wrangler.jsonc` 已经填写线上实例的 D1 ID、页面域名 `mail.wn.tn` 和收信域名 `wn.tn`。**自部署时请先换成自己的 D1、页面域名和收信域名**，否则会连到本项目使用的资源。
+点上面的 **Deploy to Cloudflare** 按钮。Cloudflare 会：
 
-### 1. 安装依赖
+1. 把仓库复制到你自己的 GitHub 账号；
+2. 按 `wrangler.jsonc` 自动创建 D1 数据库并把占位 ID 换成真实 ID；
+3. 自动执行 D1 migration 和 `wrangler deploy`；
+4. 分配一个 `https://simple-mail.<你的子域>.workers.dev` 地址。
+
+一键部署**不会**自动开启 Email Routing，也不会猜你的收信域名；部署后还差三步。
+
+#### 1. 设置 `IP_SALT`
+
+打开 **Workers & Pages → simple-mail → Settings → Variables and Secrets**，添加 Secret：
+
+| 名称 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `IP_SALT` | Secret | 是 | 随机长字符串，用于 IP 哈希；上线后不要改 |
+| `TURNSTILE_SECRET` | Secret | 否 | Turnstile 私钥；和站点密钥同时设置才启用 |
+
+用 `openssl rand -hex 32` 生成随机值。没有 `IP_SALT` 时，生成邮箱会返回配置错误。
+
+#### 2. 设置收信域名
+
+在同一个页面的 **Variables** 里，把 `MAIL_DOMAINS` 改成已经在当前 Cloudflare 账号下的**根域**：
+
+```jsonc
+"MAIL_DOMAINS": "example.com"
+```
+
+多个域名用逗号分隔。这里只写域名，不带 `https://`、路径或端口。**任意前缀（随机或自定义）都依赖 Email Routing 的 catch-all，而 Cloudflare 的 catch-all 只支持 zone 的根域。** 所以 `MAIL_DOMAINS` 要填根域（例如 `example.com`），不能填 `mail.example.com` 这种子域；子域只能建固定地址的 literal 规则，无法接收任意前缀。网页本身仍可以放在 `mail.example.com`，收信和网页域名是两件事。
+
+#### 3. 开启 Email Routing 并指向 Worker
+
+1. 在 Cloudflare 控制台选中**根域**（例如 `example.com`），进入 **Email Routing**，按提示启用。Cloudflare 会自动写入 MX 和 SPF 记录。
+2. 在 **Email Routing → Routes** 里启用 catch-all：匹配 `*@example.com`，动作选择 **Send to a Worker**，目标选择刚部署的 `simple-mail`。
+3. 从外部邮箱发一封信到页面生成的地址（随机或自定义都可以），收件箱应在 10 秒内出现。
+
+> **启用 Email Routing 会替换根域原有的 MX 记录。** 如果这个域名已经在用 Google Workspace、Microsoft 365、mxfilter 或其他邮件服务，先在控制台确认可以停用，再继续；否则现有邮箱可能收不到信。
+
+> Email Routing 只负责收信。本项目不能发信，也不会自动回复；发给不存在地址的邮件会被静默丢弃，不产生退信。
+
+#### 4. 绑定网页域名（可选）
+
+一键部署默认使用 `workers.dev` 地址。可以在 **Workers & Pages → simple-mail → Settings → Domains & Routes** 添加自定义域名，也可以在根配置里写：
+
+```jsonc
+"routes": [
+  { "pattern": "mail.example.com", "custom_domain": true }
+]
+```
+
+然后重新 `pnpm exec wrangler deploy`。网页域名和收信域名可以相同，也可以不同；只要 `MAIL_DOMAINS` 列出的根域都配置了 Email Routing 即可。
+
+> 如果你想部署的是本项目的线上实例，请使用 `wrangler.production.jsonc`，不要用根配置覆盖 `mail.wn.tn` 的生产资源。
+
+### 方式二：手动部署
 
 ```bash
+git clone https://github.com/usxs/simple-mail.git
+cd simple-mail
 pnpm install
 pnpm exec wrangler login
-```
 
-### 2. 创建 D1 数据库
-
-```bash
+# 创建 D1，把输出的 database_id 填进 wrangler.jsonc
 pnpm exec wrangler d1 create simple-mail
+
+# deploy 会先跑 migration，再上传 Worker
+pnpm deploy
 ```
 
-命令会输出 `database_id`。打开 `wrangler.jsonc`，把 `database_id` 换成这一串 ID。
+`wrangler.jsonc` 里的 `database_id` 是给一键部署占位用的全零 UUID。手动部署时务必换成 `wrangler d1 create` 返回的真实 ID。
 
-### 3. 建表
+只建表、不部署：
 
 ```bash
 pnpm db:migrate
 ```
 
-脚本等价于 `wrangler d1 migrations apply simple-mail --remote`。首次部署执行一次即可。
+它等价于 `wrangler d1 migrations apply DB --remote`，使用 binding 名而不是数据库名，方便一键部署复用。
 
-### 4. 配置密钥
+### 公开配置
 
-```bash
-pnpm exec wrangler secret put IP_SALT
-```
-
-`IP_SALT` 用来对访客 IP 做加盐哈希，请填一段足够长的随机字符串（例如 `openssl rand -hex 32` 的输出）。**上线后不要随意更换**，否则同一访客的历史额度和新额度会对不上。
-
-开启 Turnstile 还需要：
-
-```bash
-pnpm exec wrangler secret put TURNSTILE_SECRET
-```
-
-### 5. 配置收信域名
-
-编辑 `wrangler.jsonc` 的 `vars.MAIL_DOMAINS`：
-
-```jsonc
-"MAIL_DOMAINS": "wn.tn"
-```
-
-多个域名用逗号分隔，例如 `"wn.tn, example.net"`。这里只写域名，不带 `https://`、路径或端口。每个域名都必须已经在同一个 Cloudflare 账号下启用 Email Routing，并路由到本 Worker；否则邮件不会到达，发件人也不会收到退信。
-
-**任意前缀（随机或自定义）都依赖 Email Routing 的 catch-all，而 Cloudflare 的 catch-all 只支持 zone 的根域。** 所以 `MAIL_DOMAINS` 要填根域（例如 `wn.tn`），不能填 `mail.wn.tn` 这种子域；子域只能建固定地址的 literal 规则，无法接收任意前缀。网页本身仍可以放在 `mail.wn.tn`，收信和网页域名是两件事。
-
-其余配置：
+在 `wrangler.jsonc` 的 `vars` 中调整，重新部署后生效：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `MAIL_DOMAINS` | `wn.tn` | 收信根域，逗号分隔；必须与 Email Routing 的 catch-all 一致 |
+| `MAIL_DOMAINS` | 空 | 收信根域，逗号分隔；必须与 Email Routing 的 catch-all 一致 |
 | `TIMEZONE` | `Asia/Shanghai` | 每日额度按此时区切分 |
 | `MAILBOX_TTL_HOURS` | `24` | 邮箱有效期，1–168 小时 |
 | `DAILY_MAILBOX_LIMIT` | `3` | 每个 IP 每天最多生成数；`0` 表示暂停生成 |
@@ -131,38 +165,6 @@ pnpm exec wrangler secret put TURNSTILE_SECRET
 | `TURNSTILE_SITE_KEY` | 空 | Turnstile 站点密钥；和 `TURNSTILE_SECRET` 同时存在才启用 |
 | `BLOG_URL` | 空 | 页脚的「简单博客」入口 |
 | `REPO_URL` | 空 | 页脚的「源码」入口 |
-
-### 6. 部署
-
-```bash
-pnpm deploy
-```
-
-### 7. 开启 Email Routing
-
-这一步不做，网站能打开，但收不到任何邮件。
-
-1. 在 Cloudflare 控制台选中**根域**（例如 `wn.tn`），进入 **Email Routing**，按提示启用。Cloudflare 会自动写入 MX 和 SPF 记录。
-2. 在 **Email Routing → Routes** 里确认 catch-all 已启用：匹配 `*@wn.tn`，动作选择 **Send to a Worker**，目标选择刚部署的 `simple-mail`。
-3. 保存后，从外部邮箱发一封信到页面生成的地址（随机或自定义都可以），收件箱应在 10 秒内出现。
-
-如果你只想让某个固定地址收信，也可以建一条普通自定义地址规则，动作同样选 Send to a Worker；但固定规则只能收固定地址，不能接收页面随机生成或用户自定义的任意前缀。
-
-> **启用 Email Routing 会替换根域原有的 MX 记录。** 如果这个域名已经在用 Google Workspace、Microsoft 365、mxfilter 或其他邮件服务，先在控制台确认可以停用，再继续；否则现有邮箱可能收不到信。线上实例已经按这个方式把 `wn.tn` 的 MX 切到 Cloudflare。
-
-> Email Routing 只负责收信。本项目不能发信，也不会自动回复；发给不存在地址的邮件会被静默丢弃，不产生退信。
-
-### 8. 绑定自定义域名（可选）
-
-域名需要已经托管在同一个 Cloudflare 账号下。在 `wrangler.jsonc` 末尾取消注释并修改：
-
-```jsonc
-"routes": [
-  { "pattern": "mail.wn.tn", "custom_domain": true }
-],
-```
-
-然后重新 `pnpm deploy`。网页域名和收信域名可以相同，也可以不同；只要 `MAIL_DOMAINS` 列出的根域都配置了 Email Routing 即可。示例里网页在 `mail.wn.tn`，收信在根域 `wn.tn`。
 
 ## 本地开发
 
@@ -207,7 +209,7 @@ pnpm tail               # 实时日志
 ## 隐私与边界
 
 - 保存邮箱地址、创建时间、到期时间、邮件发件人、收件人、主题、正文、附件元信息、收件时间，以及创建者 IP 的加盐哈希和收件密钥哈希。
-- 不保存原始 IP、User-Agent、Referer，不写 Cookie，不接第三方统计。
+- 应用本身不保存原始 IP、User-Agent、Referer，也不写 Cookie；启用 Turnstile 时，验证组件可能由 Cloudflare 设置必要的 Cookie，用于区分真人请求。两者都不接第三方统计。
 - 附件只存文件名、MIME 类型和大小；不存附件本体，不提供下载。
 - 收件密钥是访问收件箱的唯一凭证。它只在创建时返回一次，服务端只存哈希；清除浏览器数据后无法找回，只能等邮箱到期或重新生成。
 - 邮箱是公开的：任何拿到密钥的人都能读里面的邮件。请不要用它接收银行、支付、账号找回等敏感邮件。

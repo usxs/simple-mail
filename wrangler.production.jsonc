@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "simple-mail",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "simple-mail",
+      "database_id": "45c4ebc9-cf19-430c-9812-e27199a6ad2b",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "triggers": {
+    "crons": ["17 * * * *"]
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // 线上实例（mail.wn.tn）
+  "routes": [
+    { "pattern": "mail.wn.tn", "custom_domain": true }
+  ],
+
+  "vars": {
+    "MAIL_DOMAINS": "wn.tn",
+    "TIMEZONE": "Asia/Shanghai",
+    "MAILBOX_TTL_HOURS": "24",
+    "DAILY_MAILBOX_LIMIT": "3",
+    "ACTIVE_MAILBOX_LIMIT": "3",
+    "REFRESH_SECONDS": "10",
+    "MAX_MESSAGES_PER_MAILBOX": "100",
+    "TURNSTILE_SITE_KEY": "",
+    "BLOG_URL": "https://www.starspace.cc",
+    "REPO_URL": "https://github.com/usxs/simple-mail"
+  }
+}
