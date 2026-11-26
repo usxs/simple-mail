@@ -31,11 +31,8 @@ export function renderErrorPage(status = 404) {
   <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
-  <script src="/theme.js" defer></script>
+  <link rel="stylesheet" href="/style.css?v=5">
+  <script src="/theme.js?v=5" defer></script>
 </head>
 <body class="narrow error-body">
   <header class="site-header">

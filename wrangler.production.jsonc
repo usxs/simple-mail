@@ -40,7 +40,7 @@
     "ACTIVE_MAILBOX_LIMIT": "3",
     "REFRESH_SECONDS": "10",
     "MAX_MESSAGES_PER_MAILBOX": "100",
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGUEfilT9Yd9XQGw",
     "BLOG_URL": "https://www.starspace.cc",
     "REPO_URL": "https://github.com/usxs/simple-mail"
   }
