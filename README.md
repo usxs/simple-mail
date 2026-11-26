@@ -4,6 +4,8 @@
 
 界面和「简单博客」共用一套黑白设计：同一组颜色变量、同样的 Inter / JetBrains Mono 字体、同样的留白和边框。纯 HTML / CSS / JavaScript，没有前端框架，也没有第三方统计脚本。
 
+在线实例：<https://mail.wn.tn>，收信域名 `@wn.tn`。源码：<https://github.com/usxs/simple-mail>。
+
 <p>
   <img src="docs/screenshots/inbox-light.png" width="49%" alt="简邮收件箱浅色主题">
   <img src="docs/screenshots/inbox-dark.png" width="49%" alt="简邮收件箱深色主题">
@@ -63,6 +65,8 @@ Mail/
 
 以下命令都在 `Mail/` 目录执行。
 
+仓库里的 `wrangler.jsonc` 已经填写线上实例的 D1 ID、页面域名 `mail.wn.tn` 和收信域名 `wn.tn`。**自部署时请先换成自己的 D1、页面域名和收信域名**，否则会连到本项目使用的资源。
+
 ### 1. 安装依赖
 
 ```bash
@@ -76,7 +80,7 @@ pnpm exec wrangler login
 pnpm exec wrangler d1 create simple-mail
 ```
 
-命令会输出 `database_id`。打开 `wrangler.jsonc`，把 `REPLACE_WITH_YOUR_D1_DATABASE_ID` 换成这一串 ID。
+命令会输出 `database_id`。打开 `wrangler.jsonc`，把 `database_id` 换成这一串 ID。
 
 ### 3. 建表
 
@@ -105,16 +109,18 @@ pnpm exec wrangler secret put TURNSTILE_SECRET
 编辑 `wrangler.jsonc` 的 `vars.MAIL_DOMAINS`：
 
 ```jsonc
-"MAIL_DOMAINS": "mail.example.com"
+"MAIL_DOMAINS": "wn.tn"
 ```
 
-多个域名用逗号分隔，例如 `"mail.example.com, inbox.example.net"`。这里只写域名，不带 `https://`、路径或端口。每个域名都必须已经在同一个 Cloudflare 账号下启用 Email Routing，并路由到本 Worker；否则邮件不会到达，发件人也不会收到退信。
+多个域名用逗号分隔，例如 `"wn.tn, example.net"`。这里只写域名，不带 `https://`、路径或端口。每个域名都必须已经在同一个 Cloudflare 账号下启用 Email Routing，并路由到本 Worker；否则邮件不会到达，发件人也不会收到退信。
+
+**随机前缀依赖 Email Routing 的 catch-all，而 Cloudflare 的 catch-all 只支持 zone 的根域。** 所以 `MAIL_DOMAINS` 要填根域（例如 `wn.tn`），不能填 `mail.wn.tn` 这种子域；子域只能建固定地址的 literal 规则，无法接收任意随机前缀。网页本身仍可以放在 `mail.wn.tn`，收信和网页域名是两件事。
 
 其余配置：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `MAIL_DOMAINS` | `mail.example.com` | 收信域名，逗号分隔；必须与 Email Routing 一致 |
+| `MAIL_DOMAINS` | `wn.tn` | 收信根域，逗号分隔；必须与 Email Routing 的 catch-all 一致 |
 | `TIMEZONE` | `Asia/Shanghai` | 每日额度按此时区切分 |
 | `MAILBOX_TTL_HOURS` | `24` | 邮箱有效期，1–168 小时 |
 | `DAILY_MAILBOX_LIMIT` | `3` | 每个 IP 每天最多生成数；`0` 表示暂停生成 |
@@ -136,11 +142,13 @@ pnpm deploy
 
 这一步不做，网站能打开，但收不到任何邮件。
 
-1. 在 Cloudflare 控制台选中收信域名，进入 **Email Routing**，按提示启用。Cloudflare 会自动写入 MX 和 SPF 记录。
-2. 在 **Email Routing → Routes** 里新建规则：匹配 `mail.example.com`（或 `*@mail.example.com`）的 catch-all，动作选择 **Send to a Worker**，目标选择刚部署的 `simple-mail`。
+1. 在 Cloudflare 控制台选中**根域**（例如 `wn.tn`），进入 **Email Routing**，按提示启用。Cloudflare 会自动写入 MX 和 SPF 记录。
+2. 在 **Email Routing → Routes** 里确认 catch-all 已启用：匹配 `*@wn.tn`，动作选择 **Send to a Worker**，目标选择刚部署的 `simple-mail`。
 3. 保存后，从外部邮箱发一封信到页面生成的随机地址，收件箱应在 10 秒内出现。
 
-如果你只想让某个固定地址收信，也可以建一条普通自定义地址规则，动作同样选 Send to a Worker。项目本身不限制前缀，前缀由页面随机生成。
+如果你只想让某个固定地址收信，也可以建一条普通自定义地址规则，动作同样选 Send to a Worker；但固定规则不适合随机前缀。项目本身不限制前缀，前缀由页面随机生成。
+
+> **启用 Email Routing 会替换根域原有的 MX 记录。** 如果这个域名已经在用 Google Workspace、Microsoft 365、mxfilter 或其他邮件服务，先在控制台确认可以停用，再继续；否则现有邮箱可能收不到信。线上实例已经按这个方式把 `wn.tn` 的 MX 切到 Cloudflare。
 
 > Email Routing 只负责收信。本项目不能发信，也不会自动回复；发给不存在地址的邮件会被静默丢弃，不产生退信。
 
@@ -150,11 +158,11 @@ pnpm deploy
 
 ```jsonc
 "routes": [
-  { "pattern": "mail.example.com", "custom_domain": true }
+  { "pattern": "mail.wn.tn", "custom_domain": true }
 ],
 ```
 
-然后重新 `pnpm deploy`。网页域名和收信域名可以相同，也可以不同；只要 `MAIL_DOMAINS` 列出的域名都配置了 Email Routing 即可。
+然后重新 `pnpm deploy`。网页域名和收信域名可以相同，也可以不同；只要 `MAIL_DOMAINS` 列出的根域都配置了 Email Routing 即可。示例里网页在 `mail.wn.tn`，收信在根域 `wn.tn`。
 
 ## 本地开发
 
@@ -242,7 +250,7 @@ pnpm tail               # 实时日志
 | 空状态 | `docs/screenshots/empty-light.png` |
 | 404 | `docs/screenshots/404-light.png` |
 
-截图来自本地 `wrangler dev`，收信域名是示例 `mail.example.com`。部署后会自动换成你的域名。
+截图来自本地 `wrangler dev`，收信域名是示例 `mail.example.com`。线上实例的收信域名是 `wn.tn`，网页是 `mail.wn.tn`。
 
 ## 许可
 
