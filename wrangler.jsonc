@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "simple-mail",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+
+  // 静态资源统一交给 Worker：/api/*、错误页、收信入口都需要经过 Worker
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "simple-mail",
+      "database_id": "45c4ebc9-cf19-430c-9812-e27199a6ad2b",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // 每小时清理过期邮箱与邮件（UTC 每小时第 17 分钟）
+  "triggers": {
+    "crons": ["17 * * * *"]
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // 邮箱网页界面使用 mail.wn.tn；收信地址由 Email Routing 决定
+  "routes": [
+    { "pattern": "mail.wn.tn", "custom_domain": true }
+  ],
+
+  "vars": {
+    // 收信域名，逗号分隔。必须与 Cloudflare Email Routing 的收信域名一致
+    "MAIL_DOMAINS": "wn.tn",
+
+    // 公开配置
+    "TIMEZONE": "Asia/Shanghai",
+    "MAILBOX_TTL_HOURS": "24",
+    "DAILY_MAILBOX_LIMIT": "3",
+    "ACTIVE_MAILBOX_LIMIT": "3",
+    "REFRESH_SECONDS": "10",
+    "MAX_MESSAGES_PER_MAILBOX": "100",
+    "TURNSTILE_SITE_KEY": "",
+
+    // 可选：页脚入口。留空则不显示
+    "SIBLING_URL": "https://s.wn.tn",
+    "BLOG_URL": "",
+    "REPO_URL": ""
+  }
+
+  // 自定义域名示例（按需取消注释并改成自己的域名）：
+  // "routes": [
+  //   { "pattern": "mail.example.com", "custom_domain": true }
+  // ]
+}

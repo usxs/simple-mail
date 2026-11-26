@@ -1,0 +1,21 @@
+{
+  "name": "simple-mail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "简邮 — 可部署在 Cloudflare 的公益临时邮箱",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply simple-mail --remote",
+    "db:migrate:local": "wrangler d1 migrations apply simple-mail --local",
+    "tail": "wrangler tail",
+    "check": "wrangler deploy --dry-run --outdir .wrangler-dist"
+  },
+  "dependencies": {
+    "postal-mime": "^4.2.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  }
+}

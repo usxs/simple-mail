@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>简邮 · 一个临时的收件地址</title>
+<meta name="description" content="简邮是一个公益性质的临时邮箱工具：打开就有随机地址，自动收信，24 小时后自动销毁。不用注册，不绑手机。">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F7F7F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101012" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<script src="/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="narrow">
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/" aria-label="简邮首页">
+      <span class="brand-mark">简</span>
+      <span class="brand-name">简邮</span>
+    </a>
+    <div class="header-actions">
+      <div class="theme-options" role="group" aria-label="外观模式">
+        <button type="button" class="theme-option" data-theme-mode="auto" aria-label="跟随系统" title="跟随系统"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20h8M12 17v3"/></svg></button>
+        <button type="button" class="theme-option" data-theme-mode="light" aria-label="浅色" title="浅色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg></button>
+        <button type="button" class="theme-option" data-theme-mode="dark" aria-label="深色" title="深色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+      </div>
+      <a class="header-link" id="sibling-link" href="#" hidden>短链接</a>
+    </div>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <p class="eyebrow">SIMPLE MAIL / 临时邮箱</p>
+    <h1>一个临时的，<br>收件地址。</h1>
+    <p class="hero-copy" id="hero-copy">点一下就有随机地址，邮件自动出现在收件箱里。24 小时后连同邮件一起消失，不用注册，不绑手机，也不问你是谁。</p>
+    <div class="hero-meta">
+      <span class="status status-ok"><span class="status-dot"></span>服务正常</span>
+      <span class="dot-sep"></span>
+      <span id="hero-limits">每天 3 个 · 同时保留 3 个 · 24 小时自动销毁</span>
+    </div>
+  </section>
+
+  <section class="card address-card" aria-labelledby="address-title">
+    <div class="address-head">
+      <div class="address-heading">
+        <p class="card-label" id="address-title">你的临时邮箱</p>
+        <p class="card-sub" id="address-sub">随机前缀 · 生成后自动接收邮件</p>
+      </div>
+      <span class="ttl mono" id="ttl" hidden></span>
+    </div>
+
+    <div class="address-row">
+      <p class="address mono is-placeholder" id="address">还没有生成邮箱</p>
+      <button class="copy-btn" id="copy-btn" type="button" aria-label="复制邮箱地址" title="复制邮箱地址" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        <span>复制</span>
+      </button>
+    </div>
+
+    <div class="address-actions" id="address-actions">
+      <button class="btn btn-primary btn-block" id="create-btn" type="button">
+        <span id="create-label">生成临时邮箱</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <button class="btn btn-ghost" id="swap-btn" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+        换一个
+      </button>
+      <button class="btn btn-ghost btn-danger" id="destroy-btn" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+        销毁
+      </button>
+    </div>
+
+    <div class="turnstile-slot" id="turnstile-slot" hidden></div>
+    <div class="form-error" id="create-error" role="alert" hidden></div>
+
+    <div class="address-foot">
+      <p class="address-hint" id="address-hint">生成后会分配一个随机地址。访问密钥只保存在这台设备的浏览器里。</p>
+      <p class="quota" id="quota">额度加载中…</p>
+    </div>
+    <noscript><p class="form-hint">需要开启 JavaScript 才能生成临时邮箱。</p></noscript>
+  </section>
+
+  <section class="card inbox-card" id="inbox-card" hidden aria-labelledby="inbox-title">
+    <div class="inbox-head">
+      <div class="inbox-title">
+        <h2 id="inbox-title">收件箱</h2>
+        <span class="unread-badge" id="unread-badge" hidden></span>
+      </div>
+      <div class="inbox-tools">
+        <span class="live" id="live"><span class="live-dot"></span><span id="live-label">10 秒自动刷新</span></span>
+        <button class="icon-btn" id="refresh-btn" type="button" aria-label="立即刷新" title="立即刷新">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="list-view">
+      <div class="empty" id="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3 6.5 9 7 9-7"/></svg>
+        <p class="empty-title">还没有收到邮件</p>
+        <p class="empty-desc">把上面的地址填到需要的地方，新邮件会自动出现在这里。</p>
+      </div>
+      <ul class="mail-list" id="mail-list" hidden></ul>
+      <div class="loading-line" id="inbox-loading" hidden>正在收取邮件…</div>
+    </div>
+
+    <div class="detail" id="detail-view" hidden>
+      <div class="detail-tools">
+        <button class="text-link back-link" id="back-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+          返回收件箱
+        </button>
+        <div class="segmented" id="format-toggle" hidden role="group" aria-label="邮件显示格式">
+          <button type="button" class="segmented-btn" data-format="html" aria-pressed="true">HTML</button>
+          <button type="button" class="segmented-btn" data-format="text" aria-pressed="false">纯文本</button>
+        </div>
+      </div>
+      <h2 class="detail-subject" id="detail-subject"></h2>
+      <dl class="mail-meta">
+        <div><dt>发件人</dt><dd id="detail-from"></dd></div>
+        <div><dt>收件人</dt><dd id="detail-to" class="mono"></dd></div>
+        <div><dt>时间</dt><dd id="detail-date" class="mono"></dd></div>
+      </dl>
+      <div class="mail-body" id="mail-body">
+        <iframe id="mail-frame" title="邮件内容" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
+        <pre id="mail-text" class="mail-text" hidden></pre>
+      </div>
+      <p class="blocked-note" id="blocked-note" hidden>为保护隐私，远程图片已被拦截，邮件里的链接也不会自动打开。</p>
+      <div class="attachments" id="attachments" hidden>
+        <h3 id="attachments-title">附件</h3>
+        <ul id="attachments-list"></ul>
+        <p class="attachments-note">这里只保留文件名和大小，附件内容不会保存。</p>
+      </div>
+      <p class="detail-note">邮件只在临时邮箱有效期内保留，到期后随邮箱一并删除。</p>
+    </div>
+  </section>
+
+  <section class="notes" aria-label="使用说明">
+    <div class="note">
+      <h2>限额</h2>
+      <p id="note-limits">每个网络每天 3 个，最多同时保留 3 个。到期自动销毁，邮件一并删除。</p>
+    </div>
+    <div class="note">
+      <h2>隐私</h2>
+      <p>不保存完整 IP，只保存加盐哈希用于限额。邮件只用于投递到你的临时收件箱，不做分析，也不出售。</p>
+    </div>
+    <div class="note">
+      <h2>边界</h2>
+      <p>只能收信，不能发信。请不要用来注册银行、支付或账号找回等敏感服务，也别收重要邮件的唯一副本。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p>© <span id="footer-year">2026</span> 简邮 · 公益、克制的临时邮箱</p>
+    <p class="footer-muted" id="footer-links">与「简单博客」共用一套黑白主题</p>
+  </div>
+</footer>
+
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+  <form method="dialog">
+    <h2 id="confirm-title">确认操作</h2>
+    <p id="confirm-desc"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" value="cancel" type="submit">取消</button>
+      <button class="btn btn-primary" value="confirm" type="submit" id="confirm-ok">确定</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
