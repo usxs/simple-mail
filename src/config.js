@@ -35,7 +35,6 @@ export function readDomains(env) {
 
 export function readLinks(env) {
   return {
-    sibling: safeHttpUrl(env.SIBLING_URL),
     blog: safeHttpUrl(env.BLOG_URL),
     repo: safeHttpUrl(env.REPO_URL)
   };

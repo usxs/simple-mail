@@ -36,7 +36,7 @@ export function renderErrorPage(status = 404) {
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/" aria-label="简邮首页">
-        <span class="brand-mark" aria-hidden="true">简</span>
+        <span class="brand-mark" aria-hidden="true"><img src="/favicon.svg" alt="" width="32" height="32"></span>
         <span class="brand-name">简邮</span>
       </a>
       <a class="header-link" href="/">返回首页</a>
@@ -52,7 +52,7 @@ export function renderErrorPage(status = 404) {
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p>© <span id="footer-year">2026</span> 简邮 · 公益、克制的临时邮箱</p>
+      <p>© <span id="footer-year">2026</span> 简邮 · 公益、简单的临时邮箱</p>
       <p class="footer-muted">与「简单博客」共用一套黑白主题</p>
     </div>
   </footer>

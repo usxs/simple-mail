@@ -58,6 +58,7 @@ function getConfig(env) {
       daily: limits.daily,
       active: limits.active
     },
+    domains: readDomains(env),
     turnstileSiteKey: turnstile.siteKey || null,
     links: readLinks(env)
   });
@@ -183,9 +184,50 @@ function newAddress(domains) {
   return { local, domain, address: local + '@' + domain };
 }
 
+const RESERVED_PREFIXES = new Set([
+  'admin', 'administrator', 'postmaster', 'hostmaster', 'webmaster',
+  'abuse', 'security', 'noreply', 'no-reply', 'mailer-daemon', 'root',
+  'support', 'billing', 'privacy', 'dmarc', 'spf'
+]);
+
+function normalizePrefix(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'string') throw new ApiError(400, '前缀格式不正确');
+  const prefix = value.trim().toLowerCase();
+  if (!prefix) return '';
+  if (prefix.length < 3 || prefix.length > 32) {
+    throw new ApiError(400, '前缀需要 3–32 个字符');
+  }
+  if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(prefix)) {
+    throw new ApiError(400, '前缀只能使用小写字母、数字、点、下划线或连字符，且首尾必须是字母或数字');
+  }
+  if (prefix.includes('..')) {
+    throw new ApiError(400, '前缀里不能有连续的点');
+  }
+  if (RESERVED_PREFIXES.has(prefix)) {
+    throw new ApiError(400, '这个前缀被系统保留了，换一个试试');
+  }
+  return prefix;
+}
+
+async function removeExpiredAddress(env, address, now) {
+  const row = await env.DB.prepare(
+    'SELECT id FROM mailboxes WHERE address = ?1 AND expires_at <= ?2'
+  )
+    .bind(address, now)
+    .first();
+  if (!row) return false;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM messages WHERE mailbox_id = ?1').bind(row.id),
+    env.DB.prepare('DELETE FROM mailboxes WHERE id = ?1').bind(row.id)
+  ]);
+  return true;
+}
+
 async function createInbox(request, env, ipHash) {
   const body = await readBody(request);
   await verifyTurnstile(request, env, body.turnstileToken);
+  const requestedPrefix = normalizePrefix(body.prefix);
 
   const domains = readDomains(env);
   if (!domains.length) {
@@ -230,9 +272,20 @@ async function createInbox(request, env, ipHash) {
   let address = '';
   let mailboxId = '';
 
+  const candidates = requestedPrefix
+    ? domains.map((domain) => {
+        const local = requestedPrefix;
+        return { local, domain, address: local + '@' + domain };
+      })
+    : [];
+  const maxAttempts = requestedPrefix ? candidates.length : 6;
+
   try {
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const generated = newAddress(domains);
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const generated = requestedPrefix ? candidates[attempt] : newAddress(domains);
+      if (requestedPrefix) {
+        await removeExpiredAddress(env, generated.address, now);
+      }
       address = generated.address;
       mailboxId = randomHex(12);
       try {
@@ -256,6 +309,9 @@ async function createInbox(request, env, ipHash) {
 
   if (!inserted) {
     await refundQuota(env, ipHash, day);
+    if (requestedPrefix) {
+      throw new ApiError(409, '这个前缀已经被占用了，换一个试试');
+    }
     throw new ApiError(503, '生成邮箱失败，请稍后再试');
   }
 

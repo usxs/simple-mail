@@ -5,6 +5,7 @@ const DEFAULT_CONFIG = {
   refreshSeconds: 10,
   ttlHours: 24,
   limits: { daily: 3, active: 3 },
+  domains: [],
   turnstileSiteKey: null,
   links: {}
 };
@@ -36,7 +37,8 @@ let els = {};
 
 function cacheElements() {
   const ids = [
-    'sibling-link', 'hero-limits', 'hero-copy', 'address', 'address-sub', 'address-hint',
+    'hero-limits', 'hero-copy', 'address', 'address-sub', 'address-hint',
+    'prefix-box', 'prefix-input', 'prefix-domain', 'prefix-random',
     'copy-btn', 'ttl', 'create-btn', 'create-label', 'swap-btn', 'destroy-btn',
     'turnstile-slot', 'create-error', 'quota', 'inbox-card', 'unread-badge', 'live',
     'live-label', 'refresh-btn', 'empty-state', 'empty-desc', 'mail-list', 'inbox-loading',
@@ -143,7 +145,7 @@ function applyConfig() {
   const heroLimits = `每天 ${limits.daily} 个 · 同时保留 ${limits.active} 个 · ${ttl} 小时自动销毁`;
   if (els.heroLimits) els.heroLimits.textContent = heroLimits;
   if (els.heroCopy) {
-    els.heroCopy.textContent = `点一下就有随机地址，邮件自动出现在收件箱里。${ttl} 小时后连同邮件一起消失，不用注册，不绑手机，也不问你是谁。`;
+    els.heroCopy.textContent = `点一下就有临时地址，也可以自己定前缀；邮件自动出现在收件箱里，${ttl} 小时后连同邮件一起消失。不用注册，不绑手机，也不问你是谁。`;
   }
   if (els.emptyDesc) {
     els.emptyDesc.textContent = `把上面的地址填到需要的地方，新邮件会自动出现在这里。`;
@@ -154,17 +156,25 @@ function applyConfig() {
   }
   if (els.liveLabel) els.liveLabel.textContent = `${config.refreshSeconds} 秒自动刷新`;
 
-  if (config.links?.sibling && els.siblingLink) {
-    els.siblingLink.href = config.links.sibling;
-    els.siblingLink.hidden = false;
-  }
+  paintPrefixDomain();
   paintFooterLinks(config.links || {});
+}
+
+function paintPrefixDomain() {
+  if (!els.prefixDomain) return;
+  const domains = Array.isArray(state.config.domains) ? state.config.domains.filter(Boolean) : [];
+  if (!domains.length) {
+    els.prefixDomain.textContent = '@…';
+    els.prefixDomain.title = '';
+    return;
+  }
+  els.prefixDomain.textContent = '@' + domains[0] + (domains.length > 1 ? '…' : '');
+  els.prefixDomain.title = domains.map((domain) => '@' + domain).join('\n');
 }
 
 function paintFooterLinks(links) {
   if (!els.footerLinks) return;
   const items = [
-    [links.sibling, '短链接'],
     [links.blog, '简单博客'],
     [links.repo, '源码']
   ].filter(([href]) => Boolean(href));
@@ -236,10 +246,13 @@ function setAddress(address) {
 function renderMailbox() {
   if (!els.address) return;
   const mailbox = state.mailbox;
+  const canCreate = !mailbox || mailbox.expired;
   els.address.classList.toggle('is-placeholder', !mailbox);
   els.address.classList.toggle('is-expired', Boolean(mailbox?.expired));
   els.copyBtn.hidden = !mailbox || mailbox.expired;
   els.ttl.hidden = !mailbox;
+  if (els.prefixBox) els.prefixBox.hidden = !canCreate;
+  if (canCreate) paintPrefixDomain();
 
   if (!mailbox) {
     els.address.textContent = '还没有生成邮箱';
@@ -247,8 +260,8 @@ function renderMailbox() {
     els.swapBtn.hidden = true;
     els.destroyBtn.hidden = true;
     els.inboxCard.hidden = true;
-    els.addressSub.textContent = '随机前缀 · 生成后自动接收邮件';
-    els.addressHint.textContent = '生成后会分配一个随机地址。访问密钥只保存在这台设备的浏览器里。';
+    els.addressSub.textContent = '可自定义前缀 · 生成后自动接收邮件';
+    els.addressHint.textContent = '生成后会分配一个临时地址，到期自动销毁。';
     clearCreateError();
     ensureTurnstile();
   } else if (mailbox.expired) {
@@ -270,7 +283,7 @@ function renderMailbox() {
     els.destroyBtn.hidden = false;
     els.inboxCard.hidden = false;
     els.addressSub.textContent = `收件箱每 ${state.config.refreshSeconds} 秒自动检查一次`;
-    els.addressHint.textContent = '访问密钥只保存在这台设备的浏览器里，清除网站数据会失去这个邮箱。';
+    els.addressHint.textContent = '邮件会保存在这个临时邮箱里，到期后自动销毁。';
     clearCreateError();
     els.turnstileSlot.hidden = true;
     updateTtl();
@@ -706,9 +719,47 @@ function forgetMailbox(message) {
   loadQuota().catch(() => {});
 }
 
+function readPrefixInput() {
+  const value = els.prefixInput ? els.prefixInput.value.trim().toLowerCase() : '';
+  if (!value) return '';
+  if (value.length < 3 || value.length > 32) {
+    throw new Error('前缀需要 3–32 个字符');
+  }
+  if (!/^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/.test(value)) {
+    throw new Error('前缀只能使用小写字母、数字、点、下划线或连字符，且首尾必须是字母或数字');
+  }
+  if (value.includes('..')) {
+    throw new Error('前缀里不能有连续的点');
+  }
+  return value;
+}
+
+function randomPrefix() {
+  const first = 'abcdefghijklmnopqrstuvwxyz';
+  const rest = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let value = first[Math.floor(Math.random() * first.length)];
+  const length = 8 + Math.floor(Math.random() * 4);
+  while (value.length < length) {
+    value += rest[Math.floor(Math.random() * rest.length)];
+  }
+  return value;
+}
+
 async function createMailbox() {
   if (state.busy) return;
   clearCreateError();
+
+  let prefix = '';
+  try {
+    prefix = readPrefixInput();
+  } catch (error) {
+    showCreateError(error.message);
+    if (els.prefixInput) {
+      els.prefixInput.focus();
+      els.prefixInput.select();
+    }
+    return;
+  }
 
   if (state.config.turnstileSiteKey) {
     if (!state.turnstileToken) {
@@ -721,6 +772,7 @@ async function createMailbox() {
   try {
     const payload = {};
     if (state.config.turnstileSiteKey) payload.turnstileToken = state.turnstileToken;
+    if (prefix) payload.prefix = prefix;
     const data = await api('/api/inboxes', { method: 'POST', body: payload });
     state.mailbox = {
       address: data.mailbox.address,
@@ -732,6 +784,7 @@ async function createMailbox() {
     state.messages = [];
     state.counts = { total: 0, unread: 0 };
     state.quota = data.quota || state.quota;
+    if (els.prefixInput) els.prefixInput.value = '';
     closeDetail();
     saveMailbox();
     renderMailbox();
@@ -744,6 +797,12 @@ async function createMailbox() {
   } catch (error) {
     showCreateError(error.message || '生成失败，请稍后再试');
     if (error.status === 429) await loadQuota();
+    if (error.status === 409 || error.status === 400) {
+      if (els.prefixInput) {
+        els.prefixInput.focus();
+        if (error.status === 409) els.prefixInput.select();
+      }
+    }
     resetTurnstile();
   } finally {
     setBusy(false);
@@ -1148,6 +1207,22 @@ function formatBytes(bytes) {
 }
 
 function bindEvents() {
+  if (els.prefixRandom) {
+    els.prefixRandom.addEventListener('click', () => {
+      if (!els.prefixInput) return;
+      els.prefixInput.value = randomPrefix();
+      clearCreateError();
+      els.prefixInput.focus();
+    });
+  }
+  if (els.prefixInput) {
+    els.prefixInput.addEventListener('input', clearCreateError);
+    els.prefixInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      if (!els.createBtn.disabled) createMailbox();
+    });
+  }
   els.createBtn.addEventListener('click', () => {
     if (els.createBtn.disabled) return;
     createMailbox();

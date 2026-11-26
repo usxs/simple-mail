@@ -1,6 +1,6 @@
 # 简邮
 
-一个可以部署在 Cloudflare Workers 上的公益临时邮箱。点一下就有随机地址，邮件自动出现在收件箱里；默认 24 小时后连同邮件一起消失，不用注册，不绑手机。
+一个可以部署在 Cloudflare Workers 上的公益临时邮箱。地址可以随机生成，也可以自己定前缀；邮件自动出现在收件箱里，默认 24 小时后连同邮件一起消失，不用注册，不绑手机。
 
 界面和「简单博客」共用一套黑白设计：同一组颜色变量、同样的 Inter / JetBrains Mono 字体、同样的留白和边框。纯 HTML / CSS / JavaScript，没有前端框架，也没有第三方统计脚本。
 
@@ -13,7 +13,8 @@
 
 ## 功能
 
-- 随机 10 位邮箱前缀（小写字母和数字，避开 `l`、`o`、`0`、`1` 这类易混字符），域名从配置里随机选
+- 前缀可以自己定（3–32 位小写字母、数字、点、下划线或连字符），也可以留空随机生成；随机前缀避开 `l`、`o`、`0`、`1` 这类易混字符，域名从配置里随机选
+- 自定义前缀会检查格式和保留词；已被占用时返回 409 并退还额度，不会占用每日次数
 - 通过 Cloudflare Email Routing 收信，收件箱每 10 秒自动刷新，页面切到后台时暂停
 - 默认 24 小时有效，页面显示倒计时；到期后停止访问，邮件随邮箱一起清理
 - 每日 3 个、同时保留 3 个的公益限额，按访问者 IP 的加盐哈希计数，不保存原始 IP
@@ -52,7 +53,7 @@ Mail/
 
 - `GET /`：单页应用
 - `GET /api/config`、`GET /api/quota`：公开配置与当前 IP 的额度
-- `POST /api/inboxes`：生成邮箱，返回地址和收件密钥
+- `POST /api/inboxes`：生成邮箱，可带 `prefix` 自定义前缀，返回地址和收件密钥
 - `GET /api/inbox`、`DELETE /api/inbox`：读取或销毁当前邮箱，需 `X-Inbox-Key`
 - `GET /api/inbox/messages/:id`：读取一封邮件的正文
 - `POST /cdn-cgi/local/email`：只在 `wrangler dev` 下可用的本地投递入口
@@ -114,7 +115,7 @@ pnpm exec wrangler secret put TURNSTILE_SECRET
 
 多个域名用逗号分隔，例如 `"wn.tn, example.net"`。这里只写域名，不带 `https://`、路径或端口。每个域名都必须已经在同一个 Cloudflare 账号下启用 Email Routing，并路由到本 Worker；否则邮件不会到达，发件人也不会收到退信。
 
-**随机前缀依赖 Email Routing 的 catch-all，而 Cloudflare 的 catch-all 只支持 zone 的根域。** 所以 `MAIL_DOMAINS` 要填根域（例如 `wn.tn`），不能填 `mail.wn.tn` 这种子域；子域只能建固定地址的 literal 规则，无法接收任意随机前缀。网页本身仍可以放在 `mail.wn.tn`，收信和网页域名是两件事。
+**任意前缀（随机或自定义）都依赖 Email Routing 的 catch-all，而 Cloudflare 的 catch-all 只支持 zone 的根域。** 所以 `MAIL_DOMAINS` 要填根域（例如 `wn.tn`），不能填 `mail.wn.tn` 这种子域；子域只能建固定地址的 literal 规则，无法接收任意前缀。网页本身仍可以放在 `mail.wn.tn`，收信和网页域名是两件事。
 
 其余配置：
 
@@ -128,7 +129,6 @@ pnpm exec wrangler secret put TURNSTILE_SECRET
 | `REFRESH_SECONDS` | `10` | 收件箱轮询间隔，5–60 秒 |
 | `MAX_MESSAGES_PER_MAILBOX` | `100` | 每个邮箱最多保留的邮件数，超出时删除最旧的 |
 | `TURNSTILE_SITE_KEY` | 空 | Turnstile 站点密钥；和 `TURNSTILE_SECRET` 同时存在才启用 |
-| `SIBLING_URL` | 空 | 页脚的「短链」入口 |
 | `BLOG_URL` | 空 | 页脚的「简单博客」入口 |
 | `REPO_URL` | 空 | 页脚的「源码」入口 |
 
@@ -144,9 +144,9 @@ pnpm deploy
 
 1. 在 Cloudflare 控制台选中**根域**（例如 `wn.tn`），进入 **Email Routing**，按提示启用。Cloudflare 会自动写入 MX 和 SPF 记录。
 2. 在 **Email Routing → Routes** 里确认 catch-all 已启用：匹配 `*@wn.tn`，动作选择 **Send to a Worker**，目标选择刚部署的 `simple-mail`。
-3. 保存后，从外部邮箱发一封信到页面生成的随机地址，收件箱应在 10 秒内出现。
+3. 保存后，从外部邮箱发一封信到页面生成的地址（随机或自定义都可以），收件箱应在 10 秒内出现。
 
-如果你只想让某个固定地址收信，也可以建一条普通自定义地址规则，动作同样选 Send to a Worker；但固定规则不适合随机前缀。项目本身不限制前缀，前缀由页面随机生成。
+如果你只想让某个固定地址收信，也可以建一条普通自定义地址规则，动作同样选 Send to a Worker；但固定规则只能收固定地址，不能接收页面随机生成或用户自定义的任意前缀。
 
 > **启用 Email Routing 会替换根域原有的 MX 记录。** 如果这个域名已经在用 Google Workspace、Microsoft 365、mxfilter 或其他邮件服务，先在控制台确认可以停用，再继续；否则现有邮箱可能收不到信。线上实例已经按这个方式把 `wn.tn` 的 MX 切到 Cloudflare。
 
@@ -250,7 +250,7 @@ pnpm tail               # 实时日志
 | 空状态 | `docs/screenshots/empty-light.png` |
 | 404 | `docs/screenshots/404-light.png` |
 
-截图来自本地 `wrangler dev`，收信域名是示例 `mail.example.com`。线上实例的收信域名是 `wn.tn`，网页是 `mail.wn.tn`。
+截图来自本地 `wrangler dev`，域名和邮件都是演示数据。线上实例的收信域名是 `wn.tn`，网页是 `mail.wn.tn`。
 
 ## 许可
 

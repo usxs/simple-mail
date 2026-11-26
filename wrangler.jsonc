@@ -48,7 +48,6 @@
     "TURNSTILE_SITE_KEY": "",
 
     // 可选：页脚入口。留空则不显示
-    "SIBLING_URL": "https://s.wn.tn",
     "BLOG_URL": "https://www.starspace.cc",
     "REPO_URL": "https://github.com/usxs/simple-mail"
   }
