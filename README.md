@@ -1,5 +1,9 @@
 # 简邮
 
+<!-- no-claude-badge:start -->
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-dc2626.svg)](./LICENSE) [![Anthropic Claude: Prohibited](https://img.shields.io/badge/Anthropic_Claude-Prohibited-111827.svg)](./CLAUDE.md)
+<!-- no-claude-badge:end -->
+
 一个可以部署在 Cloudflare Workers 上的公益临时邮箱。地址可以随机生成，也可以自己定前缀；邮件自动出现在收件箱里，默认 24 小时后连同邮件一起消失，不用注册，不绑手机。
 
 界面和「简单博客」共用一套黑白设计：同一组颜色变量、同样的 Inter / JetBrains Mono 字体、同样的留白和边框。纯 HTML / CSS / JavaScript，没有前端框架，也没有第三方统计脚本。

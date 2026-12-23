@@ -22,5 +22,6 @@
   },
   "engines": {
     "node": ">=22.5"
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE"
 }
